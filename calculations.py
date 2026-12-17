@@ -111,18 +111,61 @@ def last_five(matches, team_id):
             break
     return last_five_WDL[::-1]
 
+def team_results(matches, team_id):
+    result0 = []
+    for m in matches:
+        result = {}
+        if m['status'] == 'FINISHED' and team_id in (m["homeTeam"]["id"],m["awayTeam"]["id"]):
+            result['date'] = m["utcDate"][:10]
+            if team_id == m["homeTeam"]["id"]:
+                result['venue'] = "H"
+                result['opponent'] = m['awayTeam']["name"]
+            else : 
+                result['venue'] = "A"
+                result['opponent'] = m['homeTeam']["name"]
+            if team_id == m["homeTeam"]['id']:
+                result['goals_for'] = m['score']['fullTime']['home']
+                result['goals_against'] = m['score']['fullTime']['away']
+            elif team_id == m["awayTeam"]['id']:
+                result['goals_for'] = m['score']['fullTime']['away']
+                result['goals_against'] = m['score']['fullTime']['home']
+            result['result'] = result_for_team(m, team_id)
+            result0.append(result)
+    result0 = sorted(result0,key = lambda m:m['date'],reverse= True)
+    return result0
+
+def team_summary(results):
+    results1 = {}
+    results1['played'] = 0
+    results1['gf'] = 0
+    results1['ga'] = 0
+    results1['home'] = {'W':0,'D':0,'L':0}
+    results1['away'] = {'W':0,'D':0,'L':0}
+    for m in results:
+        results1['played'] += 1
+        results1['gf'] += m["goals_for"]
+        results1['ga'] += m["goals_against"]
+        if m['venue'] == 'H':
+            if m['result'] == 'W':
+                results1['home']['W'] += 1
+            elif m['result'] == 'D':
+                results1['home']['D'] += 1
+            else: results1['home']['L'] += 1
+        if m['venue'] == 'A':
+            if m['result'] == 'W':
+                results1['away']['W'] += 1
+            elif m['result'] == 'D':
+                results1['away']['D'] += 1
+            else: results1['away']['L'] += 1
+    return results1
+       
 # ---------- Test area: only runs with `python calculations.py` ----------
 if __name__ == "__main__":
-    from api import get_standings,finished_matches
-
+    from api import get_standings,get_matches
+    matches = get_matches()
+    done = finished_matches(matches)
     table = get_standings()
-    import copy
-    fake = copy.deepcopy(table)
-    for r in fake:
-        r["playedGames"] = 37
-    for r in add_statuses(fake):
-        print(r["position"], r["team"]["name"], r["title"], r["survival"])
-    fake = {"homeTeam": {"id": 57}, "awayTeam": {"id": 65},
-            "score": {"fullTime": {"home": 2, "away": 1}}}
-    print(result_for_team(fake, 57))   # expect 'W'
-    print(result_for_team(fake, 65))   # expect 'L'
+    for r in table:
+        s = team_summary(team_results(done, r["team"]["id"]))
+        ok = (s["gf"] == r["goalsFor"] and s["ga"] == r["goalsAgainst"] and s["played"] == r["playedGames"])
+        print(r["team"]["name"], "OK" if ok else "MISMATCH")

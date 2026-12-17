@@ -1,6 +1,6 @@
 import streamlit as st
 from api import get_standings, get_matches
-from calculations import add_statuses, points_behind_leader, points_above_safety, last_five, finished_matches
+from calculations import add_statuses, points_behind_leader, points_above_safety, last_five, finished_matches,team_results,team_summary
 
 st.set_page_config(page_title="EPL Dashboard", page_icon="⚽", layout="wide")
 
@@ -84,6 +84,32 @@ css = """
 html = f'{css}<table class="epl-table"><thead><tr>{head_html}</tr></thead><tbody>{rows_html}</tbody></table>'
 st.markdown(html, unsafe_allow_html=True)
 
+chosen = st.selectbox("Pick a team", sorted([r["team"]["name"] for r in table]))
+if chosen is not None:
+    team_ids = {r["team"]["name"]: r["team"]["id"] for r in table}
+    team_id = team_ids[chosen]
+    matches = team_results(done, team_id)
+    summary = team_summary(matches)
+    h = summary["home"]
+    a = summary["away"]
+    wins = h["W"] + a["W"]
+    draws = h["D"] + a["D"]
+    losses = h["L"] + a["L"]
+    gd = summary["gf"] - summary["ga"]
+    gd_text = f"+{gd}" if gd > 0 else str(gd)
+
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Played", summary["played"])
+    c2.metric("Record (W-D-L)", f"{wins}-{draws}-{losses}")
+    c3.metric("Goals (GF-GA)", f"{summary['gf']}-{summary['ga']}")
+    c4.metric("Goal Diff", gd_text)
+
+    st.write(
+        f"**Home:** {h['W']}W {h['D']}D {h['L']}L | "
+        f"**Away:** {a['W']}W {a['D']}D {a['L']}L"
+    )
+
+    st.dataframe(matches, hide_index=True)
 # ---------- Legend ----------
 st.write("")
 legend = [label for _, _, label in ZONES] + ["🟥 Relegation"]
