@@ -1,6 +1,8 @@
 import streamlit as st
 from api import get_standings, get_matches
-from calculations import add_statuses, points_behind_leader, points_above_safety, last_five, finished_matches,team_results,team_summary
+from calculations import (add_statuses, points_behind_leader, points_above_safety,
+                          last_five, finished_matches, team_results, team_summary,
+                          upcoming_matches, next_matchday, next_matches)
 
 st.set_page_config(page_title="EPL Dashboard", page_icon="⚽", layout="wide")
 
@@ -19,7 +21,8 @@ RELEGATION_COLOR = "rgba(231, 76, 60, 0.30)"
 # ---------- Load data ----------
 try:
     table = get_standings()
-    done = finished_matches(get_matches())
+    all_matches = get_matches()          # finished AND upcoming games
+    done = finished_matches(all_matches)
 except Exception as e:
     st.error(f"Couldn't load data: {e}")
     st.stop()
@@ -43,7 +46,7 @@ def form_html(results):
         spans.append(f'<span class="{letter}">{letter}</span>')
     return " ".join(spans)
 
-# ---------- Build the HTML table ----------
+# ---------- Standings table ----------
 headers = ["Pos", "Team", "P", "W", "D", "L", "GF", "GA", "GD", "Pts",
            "Behind", "Vs safety", "Title", "Survival", "Form"]
 
@@ -51,9 +54,7 @@ head_html = "".join(f"<th>{h}</th>" for h in headers)
 
 rows_html = ""
 for r in table:
-    recent = last_five(done, r["team"]["id"])   
-    # oldest on the left, newest on the right. Delete this line for newest-first.
-
+    recent = last_five(done, r["team"]["id"])
     cells = [
         r["position"], r["team"]["name"], r["playedGames"], r["won"],
         r["draw"], r["lost"], r["goalsFor"], r["goalsAgainst"],
@@ -84,34 +85,54 @@ css = """
 html = f'{css}<table class="epl-table"><thead><tr>{head_html}</tr></thead><tbody>{rows_html}</tbody></table>'
 st.markdown(html, unsafe_allow_html=True)
 
-chosen = st.selectbox("Pick a team", sorted([r["team"]["name"] for r in table]))
-if chosen is not None:
-    team_ids = {r["team"]["name"]: r["team"]["id"] for r in table}
-    team_id = team_ids[chosen]
-    matches = team_results(done, team_id)
-    summary = team_summary(matches)
-    h = summary["home"]
-    a = summary["away"]
-    wins = h["W"] + a["W"]
-    draws = h["D"] + a["D"]
-    losses = h["L"] + a["L"]
-    gd = summary["gf"] - summary["ga"]
-    gd_text = f"+{gd}" if gd > 0 else str(gd)
-
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Played", summary["played"])
-    c2.metric("Record (W-D-L)", f"{wins}-{draws}-{losses}")
-    c3.metric("Goals (GF-GA)", f"{summary['gf']}-{summary['ga']}")
-    c4.metric("Goal Diff", gd_text)
-
-    st.write(
-        f"**Home:** {h['W']}W {h['D']}D {h['L']}L | "
-        f"**Away:** {a['W']}W {a['D']}D {a['L']}L"
-    )
-
-    st.dataframe(matches, hide_index=True)
-# ---------- Legend ----------
+# ---------- Legend (right under the table it explains) ----------
 st.write("")
 legend = [label for _, _, label in ZONES] + ["🟥 Relegation"]
 st.markdown(" &nbsp; ".join(legend))
 st.caption("Qualification spots are approximate and can shift with cup results.")
+
+# ---------- Next matchday ----------
+up = upcoming_matches(all_matches)
+if up:
+    nxt = next_matchday(up)
+    st.subheader(f"Next up: Matchday {nxt[0]['matchday']}")
+    fixtures = [
+        {"Date": m["utcDate"][:10],
+         "Home": m["homeTeam"]["name"],
+         "Away": m["awayTeam"]["name"]}
+        for m in nxt
+    ]
+    st.dataframe(fixtures, hide_index=True)
+
+# ---------- Team view ----------
+st.subheader("Team view")
+chosen = st.selectbox("Pick a team", sorted([r["team"]["name"] for r in table]))
+
+team_ids = {r["team"]["name"]: r["team"]["id"] for r in table}
+team_id = team_ids[chosen]
+results = team_results(done, team_id)
+summary = team_summary(results)
+h = summary["home"]
+a = summary["away"]
+wins = h["W"] + a["W"]
+draws = h["D"] + a["D"]
+losses = h["L"] + a["L"]
+gd = summary["gf"] - summary["ga"]
+gd_text = f"+{gd}" if gd > 0 else str(gd)
+
+c1, c2, c3, c4 = st.columns(4)
+c1.metric("Played", summary["played"])
+c2.metric("Record (W-D-L)", f"{wins}-{draws}-{losses}")
+c3.metric("Goals (GF-GA)", f"{summary['gf']}-{summary['ga']}")
+c4.metric("Goal Diff", gd_text)
+
+st.write(
+    f"**Home:** {h['W']}W {h['D']}D {h['L']}L | "
+    f"**Away:** {a['W']}W {a['D']}D {a['L']}L"
+)
+
+st.markdown("**Results**")
+st.dataframe(results, hide_index=True)
+
+st.markdown("**Upcoming**")
+st.dataframe(next_matches(all_matches, team_id, n=5), hide_index=True)
