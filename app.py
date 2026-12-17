@@ -1,6 +1,6 @@
 import streamlit as st
-from api import get_standings
-from calculations import add_statuses, points_behind_leader, points_above_safety
+from api import get_standings, get_matches
+from calculations import add_statuses, points_behind_leader, points_above_safety, result_for_team, last_five, finished_matches
 
 st.set_page_config(page_title="EPL Dashboard", page_icon="⚽", layout="wide")
 
@@ -23,6 +23,7 @@ except Exception as e:
     st.error(f"Couldn't load data: {e}")
     st.stop()
 
+done = finished_matches(get_matches())
 table = add_statuses(table)
 # ---------- Helper: pick a row colour from league position ----------
 def zone_color(pos):
@@ -35,7 +36,7 @@ def zone_color(pos):
 
 # ---------- Build the HTML table ----------
 headers = ["Pos", "Team", "P", "W", "D", "L", "GF", "GA", "GD", "Pts",
-           "Behind", "Vs safety", "Title", "Survival"]
+           "Behind", "Vs safety", "Title", "Survival",'Form']
 
 head_html = "".join(f"<th>{h}</th>" for h in headers)
 
@@ -48,7 +49,7 @@ for r in table:
     points_behind_leader(r, table),
     points_above_safety(r, table),
     r["title"], r["survival"],
-]
+    " ".join(last_five(done, r["team"]["id"])),]
     cells_html = "".join(f"<td>{c}</td>" for c in cells)
     rows_html += f'<tr style="background-color:{zone_color(r["position"])}">{cells_html}</tr>'
 

@@ -53,6 +53,8 @@ def title_status(row, table):
         return 'Champion'
     if max_points(row) < leader_points(table):
         return 'Out of title race'
+    if row['position'] in range(18,21):
+        return 'Relegation Zone'
     return 'Title race'
 
 
@@ -74,19 +76,53 @@ def add_statuses(table):
         row['survival'] = survival_status(row, table)
     return table
 
+def finished_matches(matches):
+    fin = []
+    for m in matches:
+        if m['status'] == 'FINISHED':
+            fin.append(m)
+    return fin
+
+def result_for_team(m, team_id):
+    if team_id == m["homeTeam"]['id']:
+        if m['score']['fullTime']['home'] > m['score']['fullTime']['away']:
+            return 'W'
+        elif m['score']['fullTime']['home'] == m['score']['fullTime']['away']:
+            return 'D'
+        else: return 'L'
+    if team_id == m["awayTeam"]['id']:
+        if m['score']['fullTime']['home'] > m['score']['fullTime']['away']:
+            return 'L'
+        elif m['score']['fullTime']['home'] == m['score']['fullTime']['away']:
+            return 'D'
+        else: return 'W'
+    return None
+
+def last_five(matches, team_id):
+    last_5 = []
+    for m in matches:
+        if m['status'] == 'FINISHED' and team_id in (m["homeTeam"]["id"],m["awayTeam"]["id"]):
+            last_5.append(m)
+    last_five = sorted(last_5 , key= lambda m:m['utcDate'], reverse=True)
+    last_five_WDL = []
+    for m in last_five:
+        last_five_WDL.append(result_for_team(m,team_id))
+        if len(last_five_WDL) == 5:
+            break
+    return last_five_WDL[::-1]
 
 # ---------- Test area: only runs with `python calculations.py` ----------
 if __name__ == "__main__":
-    from api import get_standings
+    from api import get_standings,finished_matches
 
     table = get_standings()
-    #for row in table:
-       #print(row["team"]["name"], games_left(row), max_points(row),'Status: ',get_status(row,table))
-    #print(f'The leader has {leader_points(table)} points now.') 
-    #print(f'The safety point is {safety_points(table)} points now.')
     import copy
     fake = copy.deepcopy(table)
     for r in fake:
         r["playedGames"] = 37
     for r in add_statuses(fake):
         print(r["position"], r["team"]["name"], r["title"], r["survival"])
+    fake = {"homeTeam": {"id": 57}, "awayTeam": {"id": 65},
+            "score": {"fullTime": {"home": 2, "away": 1}}}
+    print(result_for_team(fake, 57))   # expect 'W'
+    print(result_for_team(fake, 65))   # expect 'L'
