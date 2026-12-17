@@ -158,14 +158,30 @@ def team_summary(results):
                 results1['away']['D'] += 1
             else: results1['away']['L'] += 1
     return results1
-       
+
+def upcoming_matches(matches):
+    up = []
+    for m in matches:
+        if m['status'] == 'TIMED':
+            up.append(m)        
+    return sorted(up,key = lambda m:m["utcDate"])
+
+def next_matchday(upcoming_m):
+    next_ = min([e['matchday'] for e in upcoming_m])
+    matches = []
+    for e in upcoming_m:
+        if e['matchday'] == next_:
+            matches.append(e)
+    return matches
+
 # ---------- Test area: only runs with `python calculations.py` ----------
 if __name__ == "__main__":
     from api import get_standings,get_matches
     matches = get_matches()
     done = finished_matches(matches)
     table = get_standings()
-    for r in table:
-        s = team_summary(team_results(done, r["team"]["id"]))
-        ok = (s["gf"] == r["goalsFor"] and s["ga"] == r["goalsAgainst"] and s["played"] == r["playedGames"])
-        print(r["team"]["name"], "OK" if ok else "MISMATCH")
+    up = upcoming_matches(matches)
+    nxt = next_matchday(up)
+    print(len(nxt), nxt[0]["matchday"])
+    for m in nxt:
+        print(m["utcDate"][:10], m["homeTeam"]["shortName"], "v", m["awayTeam"]["shortName"])
