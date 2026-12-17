@@ -174,6 +174,24 @@ def next_matchday(upcoming_m):
             matches.append(e)
     return matches
 
+def next_matches(matches, team_id, n):
+    up = upcoming_matches(matches)
+    next_m = []
+    for m in up :
+        if len(next_m) == n: break
+        next_m1 = {}
+        if team_id in (m["homeTeam"]["id"],m["awayTeam"]["id"]):
+            next_m1['date'] = m["utcDate"][:10]
+            if team_id == m["homeTeam"]["id"]:
+                next_m1['venue'] = 'H'
+                next_m1['opponent'] = m["awayTeam"]['name']
+            else: 
+                next_m1['venue'] = 'A'
+                next_m1['opponent'] = m["homeTeam"]['name']
+            next_m.append(next_m1)
+    return next_m
+
+
 # ---------- Test area: only runs with `python calculations.py` ----------
 if __name__ == "__main__":
     from api import get_standings,get_matches
@@ -182,6 +200,5 @@ if __name__ == "__main__":
     table = get_standings()
     up = upcoming_matches(matches)
     nxt = next_matchday(up)
-    print(len(nxt), nxt[0]["matchday"])
-    for m in nxt:
-        print(m["utcDate"][:10], m["homeTeam"]["shortName"], "v", m["awayTeam"]["shortName"])
+    print(next_matches(matches, 57,n=5))
+    print(len(next_matches(matches, 57, n=5)))   # expect 5
