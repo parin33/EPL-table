@@ -1,6 +1,6 @@
 import streamlit as st
 from api import get_standings, get_matches
-from calculations import add_statuses, points_behind_leader, points_above_safety, result_for_team, last_five, finished_matches
+from calculations import add_statuses, points_behind_leader, points_above_safety, last_five, finished_matches
 
 st.set_page_config(page_title="EPL Dashboard", page_icon="⚽", layout="wide")
 
@@ -19,14 +19,16 @@ RELEGATION_COLOR = "rgba(231, 76, 60, 0.30)"
 # ---------- Load data ----------
 try:
     table = get_standings()
+    done = finished_matches(get_matches())
 except Exception as e:
     st.error(f"Couldn't load data: {e}")
     st.stop()
 
-done = finished_matches(get_matches())
 table = add_statuses(table)
-# ---------- Helper: pick a row colour from league position ----------
+
+# ---------- Helpers ----------
 def zone_color(pos):
+    """Pick a row background colour from league position."""
     if pos >= RELEGATION_FROM:
         return RELEGATION_COLOR
     for last_pos, colour, _ in ZONES:
@@ -34,22 +36,33 @@ def zone_color(pos):
             return colour
     return "transparent"
 
+def form_html(results):
+    """Turn ['W', 'D', 'L'] into coloured HTML, one <span> per letter."""
+    spans = []
+    for letter in results:
+        spans.append(f'<span class="{letter}">{letter}</span>')
+    return " ".join(spans)
+
 # ---------- Build the HTML table ----------
 headers = ["Pos", "Team", "P", "W", "D", "L", "GF", "GA", "GD", "Pts",
-           "Behind", "Vs safety", "Title", "Survival",'Form']
+           "Behind", "Vs safety", "Title", "Survival", "Form"]
 
 head_html = "".join(f"<th>{h}</th>" for h in headers)
 
 rows_html = ""
 for r in table:
+    recent = last_five(done, r["team"]["id"])   
+    # oldest on the left, newest on the right. Delete this line for newest-first.
+
     cells = [
-    r["position"], r["team"]["name"], r["playedGames"], r["won"],
-    r["draw"], r["lost"], r["goalsFor"], r["goalsAgainst"],
-    r["goalDifference"], r["points"],
-    points_behind_leader(r, table),
-    points_above_safety(r, table),
-    r["title"], r["survival"],
-    " ".join(last_five(done, r["team"]["id"])),]
+        r["position"], r["team"]["name"], r["playedGames"], r["won"],
+        r["draw"], r["lost"], r["goalsFor"], r["goalsAgainst"],
+        r["goalDifference"], r["points"],
+        points_behind_leader(r, table),
+        points_above_safety(r, table),
+        r["title"], r["survival"],
+        form_html(recent),
+    ]
     cells_html = "".join(f"<td>{c}</td>" for c in cells)
     rows_html += f'<tr style="background-color:{zone_color(r["position"])}">{cells_html}</tr>'
 
@@ -57,11 +70,14 @@ css = """
 <style>
 .epl-table { width: 100%; border-collapse: collapse; font-size: 16px; }
 .epl-table th, .epl-table td {
-    text-align: center;            /* centres every cell */
+    text-align: center;
     padding: 10px 8px;
     border-bottom: 1px solid rgba(255,255,255,0.12);
 }
 .epl-table th { color: #00ff85; border-bottom: 2px solid #00ff85; }
+.W { color: #2ecc71; font-weight: bold; }
+.D { color: #95a5a6; font-weight: bold; }
+.L { color: #e74c3c; font-weight: bold; }
 </style>
 """
 
