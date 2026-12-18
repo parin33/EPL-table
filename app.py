@@ -52,6 +52,17 @@ def form_html(results):
         spans.append(f'<span class="{letter}">{letter}</span>')
     return " ".join(spans)
 
+def watch_list(tla):
+    """Players to watch for one club, given its football-data.org 3-letter code.
+    Returns a list of dicts, or None if the data isn't available."""
+    if fpl is None : 
+        return None
+    fpl_id = fpl_team_id(tla, fpl["teams"])
+    if fpl_id is None: 
+        return None
+    
+    return players_to_watch(fpl["elements"], fpl_id, min_minutes, n=3)
+
 # ---------- Standings table ----------
 headers = ["Pos", "Team", "P", "W", "D", "L", "GF", "GA", "GD", "Pts",
            "Behind", "Vs safety", "Title", "Survival", "Form"]
@@ -145,12 +156,23 @@ st.dataframe(next_matches(all_matches, team_id, n=5), hide_index=True)
 
 team_tlas = {r["team"]["name"]: r["team"]["tla"] for r in table}
 st.markdown("**Players to watch**")
-if fpl is None:
+mine = watch_list(team_tlas[chosen])
+if mine is None:
     st.info("Player data is unavailable right now.")
 else:
-    fpl_id = fpl_team_id(team_tlas[chosen], fpl["teams"])
-    if fpl_id is None:
-        st.info("No player data found for this team.")
+    st.dataframe(mine, hide_index=True)
+    st.caption(f"Players need at least {min_minutes} minutes to be listed.")
+upcoming = next_matches(all_matches, team_id, n=1)
+
+if upcoming:                            
+    nxt_game = upcoming[0]
+    opp_name = nxt_game["opponent"]
+    date_text = nxt_game["date"]
+    venue_text = "home" if nxt_game["venue"] == "H" else "away"
+    st.markdown(f"**Opponent to watch: {opp_name} ({date_text}, {venue_text})**")
+    opp_tla = team_tlas[opp_name]
+    opp_players = watch_list(opp_tla)
+    if opp_players is None:
+        st.info("Player data is unavailable right now.")
     else:
-        watch = players_to_watch(fpl["elements"], fpl_id, min_minutes, n=3)
-        st.dataframe(watch, hide_index=True)
+        st.dataframe(opp_players, hide_index=True)

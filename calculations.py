@@ -220,7 +220,8 @@ def players_to_watch(elements, fpl_id, min_minutes, n=3):
     for p in fit:         
         pla = {}
         pla['name'] = p["web_name"]
-        pla['form'] = float(p['form'])
+        pla['form'] = round(float(p['form']),1)
+        pla['minutes'] = p['minutes']
         pla['goals_scored'] = p['goals_scored']
         pla['assists'] = p['assists']
         result.append(pla)
@@ -236,6 +237,7 @@ def avg_minutes(elements):
     if sum(played) == 0:
         return 0
     return round(sum(played)/len(played))
+
 
 # ---------- Test area: only runs with `python calculations.py` ----------
 if __name__ == "__main__":
@@ -266,3 +268,6 @@ if __name__ == "__main__":
     print(avg_minutes([{"minutes": 900}, {"minutes": 300}, {"minutes": 0}]))  # expect 600
     print(avg_minutes([{"minutes": 0}]))                                      # expect 0, not a crash
     print(avg_minutes(data["elements"]))                                      # expect 632
+    print([(p["web_name"], p["status"], p["news"], p["form"]) for p in data["elements"] if p["web_name"] == "Eze"])
+    print(avg_minutes(data["elements"]))
+    print([(p["web_name"], p["minutes"]) for p in data["elements"] if p["web_name"] == "Eze"])
