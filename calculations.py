@@ -231,10 +231,11 @@ def avg_minutes(elements):
 
     played = []
     for p in elements:
-        if p["minutes"] >= 0: 
+        if p["minutes"] > 0: 
             played.append(p['minutes'])
-
-    return sum(played)/len(played)
+    if sum(played) == 0:
+        return 0
+    return round(sum(played)/len(played))
 
 # ---------- Test area: only runs with `python calculations.py` ----------
 if __name__ == "__main__":
@@ -261,5 +262,7 @@ if __name__ == "__main__":
     for r in table:
         if fpl_team_id(r["team"]["tla"], data["teams"]) is None:
             print("No match for", r["team"]["name"])
-    fake = [{"minutes": 900}, {"minutes": 300}, {"minutes": 0}]
-    print(avg_minutes(fake))   # expect 600, because the 0 is ignored: (900 + 300) / 2
+
+    print(avg_minutes([{"minutes": 900}, {"minutes": 300}, {"minutes": 0}]))  # expect 600
+    print(avg_minutes([{"minutes": 0}]))                                      # expect 0, not a crash
+    print(avg_minutes(data["elements"]))                                      # expect 632
