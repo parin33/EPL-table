@@ -12,6 +12,8 @@ def get_standings(league="PL"):
     )
     r.raise_for_status()
     return r.json()["standings"][0]["table"]
+
+@st.cache_data(ttl=300)
 def get_matches(league="PL"):
     r = requests.get(
         f"{BASE}/competitions/{league}/matches",
@@ -21,13 +23,24 @@ def get_matches(league="PL"):
     r.raise_for_status()
     return r.json()["matches"]
 
+@st.cache_data(ttl=300)
+def get_players(league="PL"):
+    r = requests.get(
+            f"https://fantasy.premierleague.com/api/bootstrap-static/",
+            timeout=10,
+        )
+    r.raise_for_status()
+    return r.json()
+
+
 if __name__ == "__main__":
-    from calculations import last_five,finished_matches
-    matches = get_matches()
-    print(len(matches))
-    print(set(m["status"] for m in matches))
-    done = finished_matches(matches)
-    print(len(done))
-    print(done[0])
-    done = finished_matches(matches)
-    print(last_five(done, 57))
+    data = get_players()
+    table = get_standings()
+    tla = []
+    for r in table:
+        tla.append(r["team"]["tla"])
+    tla1 = []
+    for t in data['teams']:
+        tla1.append(t["short_name"])
+    print(set(tla) - set(tla1))
+    print(set(tla1) - set(tla))

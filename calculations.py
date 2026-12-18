@@ -191,14 +191,66 @@ def next_matches(matches, team_id, n):
             next_m.append(next_m1)
     return next_m
 
+FD_TO_FPL = {"NOT": "NFO"}
+
+def fpl_code(tla):
+    """Convert a football-data.org tla to the FPL short_name."""
+    return FD_TO_FPL.get(tla, tla)
+
+def fpl_team_id(tla, fpl_teams):
+    Fpl_tla = fpl_code(tla)
+    for t in fpl_teams:
+        if Fpl_tla == t['short_name']:
+            return t['id']
+
+def players_to_watch(elements, fpl_id, min_minutes, n=3):
+
+    squad = []
+    for p in elements:
+        if p['team'] == fpl_id:
+            squad.append(p)
+
+    fit = []
+    for p in squad:
+        if p['status'] == 'a' and p['minutes'] >= min_minutes:
+            fit.append(p)
+    fit = sorted(fit,key = lambda m:float(m['form']) , reverse=True)
+
+    result = []
+    for p in fit:         
+        pla = {}
+        pla['name'] = p["web_name"]
+        pla['form'] = float(p['form'])
+        pla['goals_scored'] = p['goals_scored']
+        pla['assists'] = p['assists']
+        result.append(pla)
+
+    return result[:n]
+
+
 
 # ---------- Test area: only runs with `python calculations.py` ----------
 if __name__ == "__main__":
-    from api import get_standings,get_matches
+    from api import get_standings,get_matches,get_players
     matches = get_matches()
     done = finished_matches(matches)
+    data = get_players()
     table = get_standings()
-    up = upcoming_matches(matches)
-    nxt = next_matchday(up)
-    print(next_matches(matches, 57,n=5))
-    print(len(next_matches(matches, 57, n=5)))   # expect 5
+    x = fpl_code('ARS')
+    print(x)
+    print(fpl_team_id(x,data['teams']))
+    print(fpl_team_id('ARS', data['teams']))   # expect 1
+    print(fpl_team_id('NOT', data['teams']))   # the only translated club
+    fpl_teams = data["teams"]
+    print([t["name"] for t in fpl_teams if t["id"] == 18])   # expect ['Nott'm Forest'] or similar
+    elements = data["elements"]
+    fake = [
+    {"web_name": "A", "team": 1, "status": "a", "minutes": 900, "form": "8.0", "goals_scored": 5, "assists": 1},
+    {"web_name": "B", "team": 1, "status": "i", "minutes": 900, "form": "9.0", "goals_scored": 6, "assists": 2},
+    {"web_name": "C", "team": 1, "status": "a", "minutes": 100, "form": "7.0", "goals_scored": 1, "assists": 0},
+    {"web_name": "D", "team": 2, "status": "a", "minutes": 900, "form": "6.0", "goals_scored": 3, "assists": 3},
+    ]
+    print(players_to_watch(fake, 1, 632, n=3))
+    for r in table:
+        if fpl_team_id(r["team"]["tla"], data["teams"]) is None:
+            print("No match for", r["team"]["name"])
