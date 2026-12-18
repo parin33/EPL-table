@@ -1,8 +1,8 @@
 import streamlit as st
-from api import get_standings, get_matches
+from api import get_standings, get_matches, get_players
 from calculations import (add_statuses, points_behind_leader, points_above_safety,
                           last_five, finished_matches, team_results, team_summary,
-                          upcoming_matches, next_matchday, next_matches)
+                          upcoming_matches, next_matchday, next_matches, players_to_watch,fpl_team_id,fpl_code,avg_minutes)
 
 st.set_page_config(page_title="EPL Dashboard", page_icon="⚽", layout="wide")
 
@@ -29,6 +29,12 @@ except Exception as e:
 
 table = add_statuses(table)
 
+try:
+    fpl = get_players()
+    min_minutes = avg_minutes(fpl["elements"])
+except Exception:
+    fpl = None
+    min_minutes = 0
 # ---------- Helpers ----------
 def zone_color(pos):
     """Pick a row background colour from league position."""
@@ -136,3 +142,15 @@ st.dataframe(results, hide_index=True)
 
 st.markdown("**Upcoming**")
 st.dataframe(next_matches(all_matches, team_id, n=5), hide_index=True)
+
+team_tlas = {r["team"]["name"]: r["team"]["tla"] for r in table}
+st.markdown("**Players to watch**")
+if fpl is None:
+    st.info("Player data is unavailable right now.")
+else:
+    fpl_id = fpl_team_id(team_tlas[chosen], fpl["teams"])
+    if fpl_id is None:
+        st.info("No player data found for this team.")
+    else:
+        watch = players_to_watch(fpl["elements"], fpl_id, min_minutes, n=3)
+        st.dataframe(watch, hide_index=True)
