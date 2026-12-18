@@ -227,7 +227,14 @@ def players_to_watch(elements, fpl_id, min_minutes, n=3):
 
     return result[:n]
 
+def avg_minutes(elements):
 
+    played = []
+    for p in elements:
+        if p["minutes"] >= 0: 
+            played.append(p['minutes'])
+
+    return sum(played)/len(played)
 
 # ---------- Test area: only runs with `python calculations.py` ----------
 if __name__ == "__main__":
@@ -254,3 +261,5 @@ if __name__ == "__main__":
     for r in table:
         if fpl_team_id(r["team"]["tla"], data["teams"]) is None:
             print("No match for", r["team"]["name"])
+    fake = [{"minutes": 900}, {"minutes": 300}, {"minutes": 0}]
+    print(avg_minutes(fake))   # expect 600, because the 0 is ignored: (900 + 300) / 2
