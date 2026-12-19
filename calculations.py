@@ -279,3 +279,4 @@ if __name__ == "__main__":
 ]
     print(team_news(fake, 1))
     print(team_news(data["elements"], 1))
+    print([(p["web_name"], p["team"], p["status"], p["news"]) for p in data["elements"] if p["web_name"] == "Murillo"])
