@@ -238,6 +238,23 @@ def avg_minutes(elements):
         return 0
     return round(sum(played)/len(played))
 
+STATUS_LABELS = {
+    "i": "Injured",
+    "d": "Doubtful",
+    "s": "Suspended",
+    "n": "Ineligible",
+}
+
+def team_news(elements, fpl_id):
+    result = []
+    for p in elements:
+        if p['team'] == fpl_id and p['news'] != '' and p['status'] != 'u':
+            n = {}
+            n['Player'] = p['web_name']
+            n['Status'] = STATUS_LABELS.get(p["status"], p["status"])
+            n['News'] = p['news']
+            result.append(n)
+    return result
 
 # ---------- Test area: only runs with `python calculations.py` ----------
 if __name__ == "__main__":
@@ -255,19 +272,10 @@ if __name__ == "__main__":
     print([t["name"] for t in fpl_teams if t["id"] == 18])   # expect ['Nott'm Forest'] or similar
     elements = data["elements"]
     fake = [
-    {"web_name": "A", "team": 1, "status": "a", "minutes": 900, "form": "8.0", "goals_scored": 5, "assists": 1},
-    {"web_name": "B", "team": 1, "status": "i", "minutes": 900, "form": "9.0", "goals_scored": 6, "assists": 2},
-    {"web_name": "C", "team": 1, "status": "a", "minutes": 100, "form": "7.0", "goals_scored": 1, "assists": 0},
-    {"web_name": "D", "team": 2, "status": "a", "minutes": 900, "form": "6.0", "goals_scored": 3, "assists": 3},
-    ]
-    print(players_to_watch(fake, 1, 632, n=3))
-    for r in table:
-        if fpl_team_id(r["team"]["tla"], data["teams"]) is None:
-            print("No match for", r["team"]["name"])
-
-    print(avg_minutes([{"minutes": 900}, {"minutes": 300}, {"minutes": 0}]))  # expect 600
-    print(avg_minutes([{"minutes": 0}]))                                      # expect 0, not a crash
-    print(avg_minutes(data["elements"]))                                      # expect 632
-    print([(p["web_name"], p["status"], p["news"], p["form"]) for p in data["elements"] if p["web_name"] == "Eze"])
-    print(avg_minutes(data["elements"]))
-    print([(p["web_name"], p["minutes"]) for p in data["elements"] if p["web_name"] == "Eze"])
+    {"web_name": "A", "team": 1, "status": "i", "news": "Knee injury"},
+    {"web_name": "B", "team": 1, "status": "a", "news": ""},
+    {"web_name": "C", "team": 1, "status": "u", "news": "Has joined X"},
+    {"web_name": "D", "team": 2, "status": "i", "news": "Hamstring"},
+]
+    print(team_news(fake, 1))
+    print(team_news(data["elements"], 1))
