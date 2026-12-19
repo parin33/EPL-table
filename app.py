@@ -2,7 +2,8 @@ import streamlit as st
 from api import get_standings, get_matches, get_players
 from calculations import (add_statuses, points_behind_leader, points_above_safety,
                           last_five, finished_matches, team_results, team_summary,
-                          upcoming_matches, next_matchday, next_matches, players_to_watch,fpl_team_id,fpl_code,avg_minutes)
+                          upcoming_matches, next_matchday, next_matches, players_to_watch,
+                          fpl_team_id,fpl_code,avg_minutes,team_news)
 
 st.set_page_config(page_title="EPL Dashboard", page_icon="⚽", layout="wide")
 
@@ -62,6 +63,15 @@ def watch_list(tla):
         return None
     
     return players_to_watch(fpl["elements"], fpl_id, min_minutes, n=3)
+
+def news_list(tla):
+    if fpl is None:
+        return None
+    # TODO: fpl_id = fpl_team_id(tla, fpl["teams"]), and return None if that is None
+    fpl_id = fpl_team_id(tla, fpl["teams"])
+    if fpl_id is None:
+        return None
+    return team_news(fpl["elements"], fpl_id)
 
 # ---------- Standings table ----------
 headers = ["Pos", "Team", "P", "W", "D", "L", "GF", "GA", "GD", "Pts",
@@ -176,3 +186,12 @@ if upcoming:
         st.info("Player data is unavailable right now.")
     else:
         st.dataframe(opp_players, hide_index=True)
+
+st.markdown("**Team news**")
+news = news_list(team_tlas[chosen])
+if news is None:
+    st.info("Player data is unavailable right now.")
+elif not news:
+    st.caption("No injury or suspension news for this team.")
+else:
+    st.dataframe(news, hide_index=True)
