@@ -263,20 +263,11 @@ if __name__ == "__main__":
     done = finished_matches(matches)
     data = get_players()
     table = get_standings()
-    x = fpl_code('ARS')
-    print(x)
-    print(fpl_team_id(x,data['teams']))
-    print(fpl_team_id('ARS', data['teams']))   # expect 1
-    print(fpl_team_id('NOT', data['teams']))   # the only translated club
-    fpl_teams = data["teams"]
-    print([t["name"] for t in fpl_teams if t["id"] == 18])   # expect ['Nott'm Forest'] or similar
-    elements = data["elements"]
-    fake = [
-    {"web_name": "A", "team": 1, "status": "i", "news": "Knee injury"},
-    {"web_name": "B", "team": 1, "status": "a", "news": ""},
-    {"web_name": "C", "team": 1, "status": "u", "news": "Has joined X"},
-    {"web_name": "D", "team": 2, "status": "i", "news": "Hamstring"},
-]
-    print(team_news(fake, 1))
-    print(team_news(data["elements"], 1))
-    print([(p["web_name"], p["team"], p["status"], p["news"]) for p in data["elements"] if p["web_name"] == "Murillo"])
+    all_matches = get_matches()
+    done = finished_matches(all_matches)
+    print(set(m["status"] for m in all_matches))
+    for m in all_matches:
+        if m["utcDate"].startswith("2026-12-19"):
+            print(m["homeTeam"]["shortName"], m["awayTeam"]["shortName"], m["status"], m["score"]["fullTime"])
+    done = finished_matches(matches)
+    print(last_five(done, 341))   # Leeds' football-data.org id
