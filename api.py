@@ -3,7 +3,6 @@ import streamlit as st
 
 BASE = "https://api.football-data.org/v4"
 
-@st.cache_data(ttl=300)  # remember the result for 5 minutes
 def get_standings(league="PL"):
     r = requests.get(
         f"{BASE}/competitions/{league}/standings",
@@ -13,7 +12,6 @@ def get_standings(league="PL"):
     r.raise_for_status()
     return r.json()["standings"][0]["table"]
 
-@st.cache_data(ttl=300)
 def get_matches(league="PL"):
     r = requests.get(
         f"{BASE}/competitions/{league}/matches",
@@ -32,6 +30,9 @@ def get_players(league="PL"):
     r.raise_for_status()
     return r.json()
 
+@st.cache_data(ttl=300)
+def get_league_data(league="PL"):
+    return get_standings(league), get_matches(league)
 
 if __name__ == "__main__":
     data = get_players()
