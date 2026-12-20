@@ -1,5 +1,5 @@
 import streamlit as st
-from api import get_standings, get_matches, get_players
+from api import get_league_data, get_players
 from calculations import (add_statuses, points_behind_leader, points_above_safety,
                           last_five, finished_matches, team_results, team_summary,
                           upcoming_matches, next_matchday, next_matches, players_to_watch,
@@ -21,8 +21,7 @@ RELEGATION_COLOR = "rgba(231, 76, 60, 0.30)"
 
 # ---------- Load data ----------
 try:
-    table = get_standings()
-    all_matches = get_matches()          # finished AND upcoming games
+    table, all_matches = get_league_data()   # both from the same moment
     done = finished_matches(all_matches)
 except Exception as e:
     st.error(f"Couldn't load data: {e}")
@@ -67,7 +66,6 @@ def watch_list(tla):
 def news_list(tla):
     if fpl is None:
         return None
-    # TODO: fpl_id = fpl_team_id(tla, fpl["teams"]), and return None if that is None
     fpl_id = fpl_team_id(tla, fpl["teams"])
     if fpl_id is None:
         return None
