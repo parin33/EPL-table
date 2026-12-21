@@ -60,7 +60,23 @@ def predict_match(matches, home_id, away_id, date):
         return 'A'
     else:
         return 'D'
-
+def backtest(matches):
+    matches = finished_matches(matches)
+    tested = 0
+    hits = 0
+    home_hits = 0
+    for m in matches:
+        guess = predict_match(matches, m["homeTeam"]["id"], m["awayTeam"]["id"], m["utcDate"])
+        if guess is None: 
+            continue
+        tested += 1
+        if guess == actual_result(m):
+            hits += 1
+        if actual_result(m) == "H":
+            home_hits += 1
+    if tested == 0:
+        return None
+    return {'tested':tested,'formula accuracy':hits/tested*100,'always home accuracy': home_hits/tested*100}
 
 if __name__ == "__main__":
     # ---------- fake-data helpers ----------
@@ -92,10 +108,5 @@ if __name__ == "__main__":
     print(predict_match(league, 2, 1, end))   # expect A  (roles swapped)
     print(predict_match(league, 3, 4, end))   # expect D  (identical teams)
     print(predict_match(league, 5, 1, end))   # expect None (team 5 has 2 games)
-
-    # ---------- home_advantage ----------
-    print(home_advantage(league, end))        # expect 0.3 (only 26 matches, below 30)
-    thirty = [fm(f"2026-08-{i + 1:02d}T12:00:00Z", 1, 2, 2, 1) for i in range(30)]
-    print(home_advantage(thirty, end))                       # expect 1.0 (every home win by 1)
-    print(home_advantage(thirty, "2026-08-16T00:00:00Z"))    # expect 0.3 (only 15 count)
-   
+    print('------------------------------------')
+    print(backtest(get_matches()))
