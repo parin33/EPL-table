@@ -34,14 +34,22 @@ def get_players(league="PL"):
 def get_league_data(league="PL"):
     return get_standings(league), get_matches(league)
 
+@st.cache_data(ttl=3600)      # last season never changes, so cache it longer
+def get_season_matches(season, league="PL"):
+    # TODO: the same request as get_matches, with params={"season": season}
+    # TODO: raise_for_status(), then return the list under the "matches" key
+    r = requests.get(
+            f"{BASE}/competitions/{league}/matches",
+            headers={"X-Auth-Token": st.secrets["API_KEY"]},
+            params={"season": season},
+            timeout=10,
+        )
+    r.raise_for_status()
+    return r.json()["matches"]
+
 if __name__ == "__main__":
     data = get_players()
     table = get_standings()
-    tla = []
-    for r in table:
-        tla.append(r["team"]["tla"])
-    tla1 = []
-    for t in data['teams']:
-        tla1.append(t["short_name"])
-    print(set(tla) - set(tla1))
-    print(set(tla1) - set(tla))
+    m = get_season_matches(2025)
+    print(len(m))                                  # expect 380
+    print(set(x["status"] for x in m))             # expect {'FINISHED'}

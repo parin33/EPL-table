@@ -1,5 +1,5 @@
 from calculations import finished_matches
-from api import get_matches
+from api import get_matches,get_league_data,get_season_matches
 
 done = finished_matches(get_matches())
 
@@ -60,6 +60,7 @@ def predict_match(matches, home_id, away_id, date):
         return 'A'
     else:
         return 'D'
+    
 def backtest(matches):
     matches = finished_matches(matches)
     tested = 0
@@ -110,3 +111,4 @@ if __name__ == "__main__":
     print(predict_match(league, 5, 1, end))   # expect None (team 5 has 2 games)
     print('------------------------------------')
     print(backtest(get_matches()))
+    print(backtest(get_season_matches(2025)))

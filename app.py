@@ -21,7 +21,7 @@ RELEGATION_COLOR = "rgba(231, 76, 60, 0.30)"
 
 # ---------- Load data ----------
 try:
-    table, all_matches = get_league_data()   # both from the same moment
+    table, all_matches = get_league_data()   
     done = finished_matches(all_matches)
 except Exception as e:
     st.error(f"Couldn't load data: {e}")
