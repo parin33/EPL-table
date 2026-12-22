@@ -1,5 +1,6 @@
 from calculations import finished_matches
 from api import get_matches,get_league_data,get_season_matches
+from sklearn.linear_model import LogisticRegression
 
 done = finished_matches(get_matches())
 
@@ -79,6 +80,34 @@ def backtest(matches):
         return None
     return {'tested':tested,'formula accuracy':hits/tested*100,'always home accuracy': home_hits/tested*100}
 
+def build_rows(matches):
+    matches = finished_matches(matches)
+    rows = []
+    for m in matches:
+        h = team_stats_before(matches, m["homeTeam"]["id"], m["utcDate"])
+        a = team_stats_before(matches, m["awayTeam"]["id"], m["utcDate"])
+        if h["games"] < MIN_GAMES or a["games"] < MIN_GAMES:
+            continue
+        rows.append([h["gf"], h["ga"], a["gf"], a["ga"], actual_result(m)])
+    return rows
+
+def train_model(rows):
+    X = [e[:-1] for e in rows]
+    y = [e[-1] for e in rows]
+    model = LogisticRegression()
+    model.fit(X, y)
+    return model
+
+def model_accuracy(model, rows):
+    X = [e[:-1] for e in rows]
+    y = [e[-1] for e in rows]
+    guesses = model.predict(X)
+    hit = 0
+    for i in range(len(guesses)):
+        if guesses[i] == y[i]:
+            hit += 1
+    return hit/len(guesses)*100
+
 if __name__ == "__main__":
     # ---------- fake-data helpers ----------
     def fm(date, home, away, hs, as_):
@@ -105,10 +134,13 @@ if __name__ == "__main__":
     end = "2026-09-30T00:00:00Z"
 
     # ---------- predict_match ----------
-    print(predict_match(league, 1, 2, end))   # expect H  (strong home v weak away)
-    print(predict_match(league, 2, 1, end))   # expect A  (roles swapped)
-    print(predict_match(league, 3, 4, end))   # expect D  (identical teams)
-    print(predict_match(league, 5, 1, end))   # expect None (team 5 has 2 games)
-    print('------------------------------------')
-    print(backtest(get_matches()))
-    print(backtest(get_season_matches(2025)))
+    from api import get_matches, get_season_matches
+    train = build_rows(get_season_matches(2025))
+    test = build_rows(get_matches())
+    print(len(train), len(test))
+    model = train_model(train)
+    print(model_accuracy(model, test))
+    from collections import Counter
+    guesses = model.predict([e[:-1] for e in test])
+    print(Counter(guesses))                 # what the model predicts
+    print(Counter(e[-1] for e in test))     # what actually happened

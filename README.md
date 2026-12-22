@@ -14,23 +14,31 @@ Built in Python as a personal learning project.
 - **Players to watch:** the in-form, available players of a club and of its next opponent
 - **Team news:** injuries, doubts and suspensions for the chosen club
 
-## Match prediction (work in progress)
+## Match prediction (experiment, not shown in the app)
 
-**Baseline formula.** A simple rule predicts each match from the two teams' average goals scored and conceded per game *before* the match date, plus a home-advantage term measured from the data. Only games played before the match are used, so the test does not peek at the result. Backtested on finished matches:
+Two predictors were built and tested against a simple baseline. Both use only games played *before* each match, so neither peeks at the result.
 
-| Season | Matches tested | Formula | Always predict home win |
-|---|---|---|---|
-| 2025 | 330 | 44.5% | 42.1% |
-| 2026 (so far) | 110 | 41.8% | 46.4% |
+- **Formula:** compares the two teams' average goals scored minus conceded per game, adds a home-advantage term measured from the data, and predicts a draw when the sides are close.
+- **Logistic regression:** trained on the 2025 season, using each team's average goals scored and conceded per game before the match.
 
-The formula shows no clear edge over always predicting a home win. With a few hundred matches, differences of a few percentage points are within noise. The parameters were fixed before seeing the results.
+Results on the 110 finished matches of the 2026 season used for testing:
 
-**Next:** a logistic regression model trained on 2025 and tested on 2026, compared against these baselines. Predictions are not shown in the app yet.
+| Method | Accuracy |
+|---|---|
+| Always predict a home win | 46.4% |
+| Goal-difference formula | 41.8% |
+| Logistic regression (trained on 2025) | 45.5% |
+
+The formula was also backtested on the full 2025 season (330 matches): 44.5%, against 42.1% for always predicting a home win.
+
+**Conclusion:** neither method shows a clear edge over always predicting a home win. With a few hundred matches, differences of a few percentage points are within noise (about ±5 points on 110 matches). The formula's parameters were fixed before seeing any results. Predictions are not shown in the app because they would not be reliable.
+
+**Possible next steps:** train on more seasons, evaluate predicted probabilities (for example with log loss) instead of only hit rate, and try a few more features.
 
 ## Data sources
 
 - Standings and matches: [football-data.org](https://www.football-data.org) (free tier)
-- Last season's matches, used for backtesting: the same API with a `season` parameter
+- Last season's matches, used for training and backtesting: the same API with a `season` parameter
 - Player form and injury news: the unofficial Fantasy Premier League API
 
 The free football-data.org tier allows 10 calls per minute, so responses are cached (5 minutes for live data, 1 hour for past seasons). The two data sources can update at slightly different times, so the form column may briefly lag behind the standings after a match day. The Fantasy Premier League API is unofficial and undocumented, so it could change without notice. The app keeps working without it and shows a message in the player and news sections.
@@ -51,8 +59,9 @@ The free football-data.org tier allows 10 calls per minute, so responses are cac
    ```
    streamlit run app.py
    ```
-5. To run the prediction backtest (needs the token from step 3):
+5. To run the prediction experiment (needs the token from step 3 and one extra package):
    ```
+   pip install scikit-learn
    python prediction.py
    ```
 
@@ -61,17 +70,16 @@ The free football-data.org tier allows 10 calls per minute, so responses are cac
 ```
 api.py             fetches data (standings, matches, past seasons, FPL players), cached
 calculations.py    the maths: points needed, status labels, form, summaries
-prediction.py      baseline prediction formula and backtest (not yet shown in the app)
+prediction.py      prediction formula, logistic regression and backtests (not used by the app)
 app.py             the Streamlit page
-requirements.txt   dependencies
+requirements.txt   dependencies of the app
 ```
 
 Keeping fetching, calculations, prediction and display in separate files means a new feature usually adds one function and one column.
 
 ## Roadmap
 
-- Logistic regression match prediction, compared against the baselines above
-- Show predictions next to the fixtures
+- Revisit match prediction with more seasons and probability-based evaluation
 - The other four major European leagues
 
 ## Notes
