@@ -1,9 +1,10 @@
 import streamlit as st
-from api import get_league_data, get_players
 from calculations import (add_statuses, points_behind_leader, points_above_safety,
                           last_five, finished_matches, team_results, team_summary,
                           upcoming_matches, next_matchday, next_matches, players_to_watch,
-                          fpl_team_id,fpl_code,avg_minutes,team_news)
+                          fpl_team_id, avg_minutes, team_news)
+from api import get_league_data, get_players, get_season_matches
+from prediction import fit_predictor, fixture_probs
 
 st.set_page_config(page_title="EPL Dashboard", page_icon="⚽", layout="wide")
 
@@ -21,7 +22,7 @@ RELEGATION_COLOR = "rgba(231, 76, 60, 0.30)"
 
 # ---------- Load data ----------
 try:
-    table, all_matches = get_league_data()   
+    table, all_matches = get_league_data()
     done = finished_matches(all_matches)
 except Exception as e:
     st.error(f"Couldn't load data: {e}")
@@ -29,12 +30,32 @@ except Exception as e:
 
 table = add_statuses(table)
 
+# FPL data (optional: the page still works without it)
 try:
     fpl = get_players()
     min_minutes = avg_minutes(fpl["elements"])
 except Exception:
     fpl = None
     min_minutes = 0
+
+# Match predictor (optional: the page still works without it)
+@st.cache_data(ttl=3600)
+def get_predictor(_current):
+    """Fit the Elo model once an hour. The leading underscore tells Streamlit
+    not to hash the (large) argument."""
+    year = int(_current[0]["season"]["startDate"][:4])
+    seasons = {y: get_season_matches(y) for y in (year - 3, year - 2, year - 1)}
+    seasons[year] = _current
+    return fit_predictor(seasons)
+
+try:
+    model, ratings = get_predictor(all_matches)
+except Exception:
+    model, ratings = None, None
+
+team_ids = {r["team"]["name"]: r["team"]["id"] for r in table}
+team_tlas = {r["team"]["name"]: r["team"]["tla"] for r in table}
+
 # ---------- Helpers ----------
 def zone_color(pos):
     """Pick a row background colour from league position."""
@@ -53,14 +74,12 @@ def form_html(results):
     return " ".join(spans)
 
 def watch_list(tla):
-    """Players to watch for one club, given its football-data.org 3-letter code.
-    Returns a list of dicts, or None if the data isn't available."""
-    if fpl is None : 
+    """Players to watch for one club. Returns a list of dicts, or None if unavailable."""
+    if fpl is None:
         return None
     fpl_id = fpl_team_id(tla, fpl["teams"])
-    if fpl_id is None: 
+    if fpl_id is None:
         return None
-    
     return players_to_watch(fpl["elements"], fpl_id, min_minutes, n=3)
 
 def news_list(tla):
@@ -70,6 +89,29 @@ def news_list(tla):
     if fpl_id is None:
         return None
     return team_news(fpl["elements"], fpl_id)
+
+def pct(x):
+    return f"{x * 100:.0f}%"
+
+def probs_for_match(m):
+    """'Home / Draw / Away' text for a raw match dict."""
+    if model is None:
+        return "n/a"
+    p = fixture_probs(model, ratings, m["homeTeam"]["id"], m["awayTeam"]["id"])
+    return f"{pct(p['H'])} / {pct(p['D'])} / {pct(p['A'])}"
+
+def probs_for_team_row(row, team_id):
+    """'Win / Draw / Loss' text from the selected team's side, for a next_matches row."""
+    if model is None:
+        return "n/a"
+    opp_id = team_ids[row["opponent"]]
+    if row["venue"] == "H":
+        p = fixture_probs(model, ratings, team_id, opp_id)
+        win, lose = p["H"], p["A"]
+    else:
+        p = fixture_probs(model, ratings, opp_id, team_id)
+        win, lose = p["A"], p["H"]
+    return f"{pct(win)} / {pct(p['D'])} / {pct(lose)}"
 
 # ---------- Standings table ----------
 headers = ["Pos", "Team", "P", "W", "D", "L", "GF", "GA", "GD", "Pts",
@@ -124,16 +166,18 @@ if up:
     fixtures = [
         {"Date": m["utcDate"][:10],
          "Home": m["homeTeam"]["name"],
-         "Away": m["awayTeam"]["name"]}
+         "Away": m["awayTeam"]["name"],
+         "Home / Draw / Away": probs_for_match(m)}
         for m in nxt
     ]
     st.dataframe(fixtures, hide_index=True)
+    st.caption("Probabilities are experimental: an Elo-based model with a small edge "
+               "over base rates on past seasons.")
 
 # ---------- Team view ----------
 st.subheader("Team view")
-chosen = st.selectbox("Pick a team", sorted([r["team"]["name"] for r in table]))
+chosen = st.selectbox("Pick a team", sorted(team_ids))
 
-team_ids = {r["team"]["name"]: r["team"]["id"] for r in table}
 team_id = team_ids[chosen]
 results = team_results(done, team_id)
 summary = team_summary(results)
@@ -160,9 +204,12 @@ st.markdown("**Results**")
 st.dataframe(results, hide_index=True)
 
 st.markdown("**Upcoming**")
-st.dataframe(next_matches(all_matches, team_id, n=5), hide_index=True)
+upcoming_rows = next_matches(all_matches, team_id, n=5)
+for row in upcoming_rows:
+    row["Win / Draw / Loss"] = probs_for_team_row(row, team_id)
+st.dataframe(upcoming_rows, hide_index=True)
+st.caption("Probabilities are experimental, from the selected team's side.")
 
-team_tlas = {r["team"]["name"]: r["team"]["tla"] for r in table}
 st.markdown("**Players to watch**")
 mine = watch_list(team_tlas[chosen])
 if mine is None:
@@ -170,16 +217,15 @@ if mine is None:
 else:
     st.dataframe(mine, hide_index=True)
     st.caption(f"Players need at least {min_minutes} minutes to be listed.")
-upcoming = next_matches(all_matches, team_id, n=1)
 
-if upcoming:                            
+upcoming = next_matches(all_matches, team_id, n=1)
+if upcoming:
     nxt_game = upcoming[0]
     opp_name = nxt_game["opponent"]
     date_text = nxt_game["date"]
     venue_text = "home" if nxt_game["venue"] == "H" else "away"
     st.markdown(f"**Opponent to watch: {opp_name} ({date_text}, {venue_text})**")
-    opp_tla = team_tlas[opp_name]
-    opp_players = watch_list(opp_tla)
+    opp_players = watch_list(team_tlas[opp_name])
     if opp_players is None:
         st.info("Player data is unavailable right now.")
     else:

@@ -222,6 +222,40 @@ def fit_and_score(X_train, y_train, X_test, y_test):
     ll = log_loss(y_test, model.predict_proba(X_test), labels=model.classes_)
     return {"accuracy": round(acc, 1), "log_loss": round(ll, 4)}
 
+def current_ratings(matches_by_season):
+    """Elo ratings after the last finished match of all seasons."""
+    games = []
+    for season, ms in matches_by_season.items():
+        games.extend(finished_matches(ms))
+    games.sort(key=lambda m: m["utcDate"])
+
+    ratings = {}
+    for m in games:
+        elo_update(ratings, m)
+    return ratings
+
+
+def fit_predictor(matches_by_season):
+    """Fit logistic regression on the Elo rating difference.
+    The earliest season is only a warm-up for the ratings, so it is not used for training.
+    Returns (model, current ratings)."""
+    rows = elo_rows(matches_by_season)
+    train_seasons = set(sorted(matches_by_season)[1:])
+    X, y = elo_xy(rows, "A", train_seasons)
+    model = LogisticRegression()
+    model.fit(X, y)
+    return model, current_ratings(matches_by_season)
+
+
+def fixture_probs(model, ratings, home_id, away_id):
+    """Probabilities {'H': .., 'D': .., 'A': ..} for a future match.
+    A team with no rating yet (for example just promoted) starts at ELO_START."""
+    r_home = ratings.get(home_id, ELO_START)
+    r_away = ratings.get(away_id, ELO_START)
+    diff = (r_home - r_away) / 400
+    probs = model.predict_proba([[diff]])[0]
+    return {c: float(p) for c, p in zip(model.classes_, probs)}
+
 if __name__ == "__main__":
     from api import get_matches, get_season_matches
 
@@ -230,10 +264,6 @@ if __name__ == "__main__":
     rows = elo_rows(seasons)
     test_ids = kept_match_ids(seasons[2026])
 
-    # --- Part 1: A vs B, trained on 2024, tested on 2025 (already run) ---
-    # (leave it here, or comment it out)
-
-    # --- Part 2: final score on 2026, run ONCE ---
     Xtr, ytr = elo_xy(rows, "A", {2024, 2025})
     Xte, yte = elo_xy(rows, "A", {2026}, test_ids)
     print(fit_and_score(Xtr, ytr, Xte, yte))
