@@ -108,6 +108,90 @@ def model_accuracy(model, rows):
             hit += 1
     return hit/len(guesses)*100
 
+# ---------- Elo ----------
+ELO_START = 1500
+ELO_K = 20          # how fast ratings move
+ELO_HOME = 65       # home bonus, in rating points
+ELO_BAND = 0.1      # how close to 0.5 counts as a draw
+# Typical values chosen before testing. Do not tune them on the 2026 matches.
+
+def elo_expected(r_home, r_away):
+    """Expected score for the home side (0 to 1), including the home bonus."""
+    return 1 / (1 + 10 ** ((r_away - (r_home + ELO_HOME)) / 400))
+
+def elo_update(ratings, m):
+    """Update the ratings dict in place after one finished match."""
+    home_id = m["homeTeam"]["id"]
+    away_id = m["awayTeam"]["id"]
+    r_home = ratings.get(home_id, ELO_START)
+    r_away = ratings.get(away_id, ELO_START)
+
+    expected = elo_expected(r_home, r_away)
+    actual = {"H": 1, "D": 0.5, "A": 0}[actual_result(m)]
+    change = ELO_K * (actual - expected)
+
+    ratings[home_id] = r_home + change
+    ratings[away_id] = r_away - change
+
+def elo_guess(expected):
+    """Turn an expected score into H, D or A."""
+    if expected > 0.5 + ELO_BAND:
+        return "H"
+    if expected < 0.5 - ELO_BAND:
+        return "A"
+    return "D"
+
+def elo_rows(matches_by_season):
+    """matches_by_season: {2023: [...], 2024: [...], ...}.
+    Walks through ALL matches in date order. For each one it records the two
+    ratings BEFORE the match, and only then learns from the result."""
+    games = []
+    for season, ms in matches_by_season.items():
+        for m in finished_matches(ms):
+            games.append((season, m))
+    games.sort(key=lambda g: g[1]["utcDate"])
+
+    ratings = {}
+    rows = []
+    for season, m in games:
+        rows.append({
+            "id": m.get("id"),
+            "season": season,
+            "elo_home": ratings.get(m["homeTeam"]["id"], ELO_START),
+            "elo_away": ratings.get(m["awayTeam"]["id"], ELO_START),
+            "result": actual_result(m),
+        })
+        elo_update(ratings, m)      # update AFTER recording, never before
+    return rows
+
+def kept_match_ids(matches):
+    """Ids of the matches build_rows keeps (both teams have MIN_GAMES earlier games).
+    Lets Elo be scored on exactly the same test matches as the other methods."""
+    matches = finished_matches(matches)
+    ids = set()
+    for m in matches:
+        h = team_stats_before(matches, m["homeTeam"]["id"], m["utcDate"])
+        a = team_stats_before(matches, m["awayTeam"]["id"], m["utcDate"])
+        if h["games"] >= MIN_GAMES and a["games"] >= MIN_GAMES:
+            ids.add(m["id"])
+    return ids
+
+def elo_accuracy(rows, season, only_ids=None):
+    """Accuracy of the plain Elo rule (no ML) on one season, optionally on given match ids."""
+    tested = 0
+    hits = 0
+    for r in rows:
+        if r["season"] != season:
+            continue
+        if only_ids is not None and r["id"] not in only_ids:
+            continue
+        tested += 1
+        if elo_guess(elo_expected(r["elo_home"], r["elo_away"])) == r["result"]:
+            hits += 1
+    if tested == 0:
+        return None
+    return {"tested": tested, "elo accuracy": hits / tested * 100}
+
 if __name__ == "__main__":
     # ---------- fake-data helpers ----------
     def fm(date, home, away, hs, as_):
@@ -135,12 +219,9 @@ if __name__ == "__main__":
 
     # ---------- predict_match ----------
     from api import get_matches, get_season_matches
-    train = build_rows(get_season_matches(2025))
-    test = build_rows(get_matches())
-    print(len(train), len(test))
-    model = train_model(train)
-    print(model_accuracy(model, test))
-    from collections import Counter
-    guesses = model.predict([e[:-1] for e in test])
-    print(Counter(guesses))                 # what the model predicts
-    print(Counter(e[-1] for e in test))     # what actually happened
+    seasons = {2023: get_season_matches(2023), 2024: get_season_matches(2024),
+           2025: get_season_matches(2025), 2026: get_matches()}
+    rows = elo_rows(seasons)
+    print(len(rows))                                   # about 380*3 + 159
+    test_ids = kept_match_ids(seasons[2026])
+    print(elo_accuracy(rows, 2026, test_ids))          # compare with 46.4 / 41.8 / 45.5
