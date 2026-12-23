@@ -1,6 +1,7 @@
 from calculations import finished_matches
 from api import get_matches,get_league_data,get_season_matches
 from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import log_loss
 
 done = finished_matches(get_matches())
 
@@ -192,36 +193,49 @@ def elo_accuracy(rows, season, only_ids=None):
         return None
     return {"tested": tested, "elo accuracy": hits / tested * 100}
 
+def elo_xy(rows, which, seasons, only_ids=None):
+    """Features and labels from elo_rows, for the given seasons."""
+    X, y = [], []
+    for r in rows:
+        if r["season"] not in seasons:
+            continue
+        if only_ids is not None and r["id"] not in only_ids:
+            continue
+        if which == "A":      # one feature: rating difference
+            X.append([(r["elo_home"] - r["elo_away"]) / 400])
+        else:                 # "B": both ratings
+            X.append([r["elo_home"] / 400, r["elo_away"] / 400])
+        y.append(r["result"])
+    return X, y
+
+def no_skill_log_loss(y_train, y_test):
+    """Always predict the overall A/D/H rates of the training data."""
+    classes = ["A", "D", "H"]
+    rates = [y_train.count(c) / len(y_train) for c in classes]
+    return log_loss(y_test, [rates] * len(y_test), labels=classes)
+
+def fit_and_score(X_train, y_train, X_test, y_test):
+    model = LogisticRegression()
+    model.fit(X_train, y_train)
+    guesses = model.predict(X_test)
+    acc = sum(1 for g, a in zip(guesses, y_test) if g == a) / len(y_test) * 100
+    ll = log_loss(y_test, model.predict_proba(X_test), labels=model.classes_)
+    return {"accuracy": round(acc, 1), "log_loss": round(ll, 4)}
+
 if __name__ == "__main__":
     # ---------- fake-data helpers ----------
-    def fm(date, home, away, hs, as_):
-        return {"utcDate": date, "status": "FINISHED",
-                "homeTeam": {"id": home}, "awayTeam": {"id": away},
-                "score": {"fullTime": {"home": hs, "away": as_}}}
-
-    def build(team_id, gf, ga, n):
-        """n matches for one team, alternating home and away, always gf-ga."""
-        out = []
-        for i in range(n):
-            date = f"2026-08-{i + 1:02d}T12:00:00Z"
-            if i % 2 == 0:
-                out.append(fm(date, team_id, 100 + i, gf, ga))
-            else:
-                out.append(fm(date, 100 + i, team_id, ga, gf))
-        return out
-
-    league = (build(1, 3, 0, 6)      # team 1: strong
-              + build(2, 0, 3, 6)    # team 2: weak
-              + build(3, 1, 1, 6)    # teams 3 and 4: identical
-              + build(4, 1, 1, 6)
-              + build(5, 1, 0, 2))   # team 5: only 2 games
-    end = "2026-09-30T00:00:00Z"
-
-    # ---------- predict_match ----------
     from api import get_matches, get_season_matches
     seasons = {2023: get_season_matches(2023), 2024: get_season_matches(2024),
            2025: get_season_matches(2025), 2026: get_matches()}
     rows = elo_rows(seasons)
-    print(len(rows))                                   # about 380*3 + 159
-    test_ids = kept_match_ids(seasons[2026])
-    print(elo_accuracy(rows, 2026, test_ids))          # compare with 46.4 / 41.8 / 45.5
+
+    for which in ("A", "B"):
+        Xtr, ytr = elo_xy(rows, which, {2024})
+        Xte, yte = elo_xy(rows, which, {2025})
+        print(which, fit_and_score(Xtr, ytr, Xte, yte))
+    print("no skill", no_skill_log_loss(ytr, yte))
+    print("always home", yte.count("H") / len(yte) * 100)
+    Xtr, ytr = elo_xy(rows, which, {2024, 2025})
+    Xte, yte = elo_xy(rows, which, {2026}, test_ids)
+    print(fit_and_score(Xtr, ytr, Xte, yte))
+    print("no skill", no_skill_log_loss(ytr, yte))
