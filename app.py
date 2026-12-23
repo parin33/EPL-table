@@ -17,7 +17,7 @@ html, body, [class*="css"] {
 }
 
 .block-container {
-    padding-top: 2.2rem;
+    padding-top: 3.5rem;
     padding-bottom: 3rem;
     max-width: 1180px;
 }
@@ -27,30 +27,13 @@ html, body, [class*="css"] {
     font-weight: 600;
     letter-spacing: -0.02em;
     margin: 0;
-    line-height: 1.2;
+    line-height: 1.25;
 }
 .app-subtitle {
     font-size: 0.82rem;
     color: #888;
-    margin: 0.25rem 0 1.5rem 0;
+    margin: 0.25rem 0 1.25rem 0;
     font-family: 'JetBrains Mono', monospace;
-}
-
-.stTabs [data-baseweb="tab-list"] {
-    gap: 24px;
-    border-bottom: 1px solid rgba(128, 128, 128, 0.2);
-}
-.stTabs [data-baseweb="tab"] {
-    height: 40px;
-    padding: 0 2px;
-    font-size: 0.85rem;
-    font-weight: 500;
-    color: #888;
-    border-bottom: 2px solid transparent;
-}
-.stTabs [aria-selected="true"] {
-    color: inherit !important;
-    border-bottom: 2px solid currentColor !important;
 }
 
 .epl-wrap {
@@ -61,6 +44,14 @@ html, body, [class*="css"] {
     width: 100%;
     border-collapse: collapse;
     font-size: 0.85rem;
+    border: none !important;
+}
+.epl-table tr,
+.epl-table th,
+.epl-table td {
+    border-left: none !important;
+    border-right: none !important;
+    border-top: none !important;
 }
 .epl-table th {
     font-family: 'JetBrains Mono', monospace;
@@ -71,15 +62,15 @@ html, body, [class*="css"] {
     color: #888;
     text-align: center;
     padding: 10px 8px;
-    border-bottom: 1px solid rgba(128, 128, 128, 0.25);
+    border-bottom: 1px solid rgba(128, 128, 128, 0.25) !important;
 }
 .epl-table th.left, .epl-table td.left {
     text-align: left;
 }
 .epl-table td {
     text-align: center;
-    padding: 10px 8px;
-    border-bottom: 1px solid rgba(128, 128, 128, 0.12);
+    padding: 9px 8px;
+    border-bottom: 1px solid rgba(128, 128, 128, 0.12) !important;
     font-family: 'JetBrains Mono', monospace;
     font-variant-numeric: tabular-nums;
 }
@@ -144,6 +135,61 @@ html, body, [class*="css"] {
     letter-spacing: 0.08em;
     color: #888;
     margin: 2rem 0 0.75rem 0;
+}
+
+.match-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.match-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 12px;
+    border: 1px solid rgba(128, 128, 128, 0.14);
+    border-radius: 6px;
+    font-size: 0.84rem;
+    gap: 10px;
+}
+.match-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+.match-date {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    color: #888;
+    white-space: nowrap;
+}
+.venue-pill {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    padding: 2px 5px;
+    border-radius: 3px;
+    background: rgba(128, 128, 128, 0.16);
+    color: #bbb;
+    white-space: nowrap;
+}
+.match-opp {
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.match-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    white-space: nowrap;
+}
+.match-score {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.82rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
 }
 
 [data-testid="stMetric"] {
@@ -269,6 +315,49 @@ def render_table_html(rows):
     )
 
 
+def render_results_html(rows):
+    if not rows:
+        st.caption("No finished matches yet.")
+        return
+    accent_map = {"W": "#22c55e", "D": "#64748b", "L": "#ef4444"}
+    items = []
+    for r in rows:
+        res = r["result"]
+        accent = accent_map.get(res, "transparent")
+        items.append(
+            f'<div class="match-row" style="border-left: 3px solid {accent};">'
+            f'  <div class="match-left">'
+            f'    <span class="match-date">{r["date"]}</span>'
+            f'    <span class="venue-pill">{r["venue"]}</span>'
+            f'    <span class="match-opp">{r["opponent"]}</span>'
+            f'  </div>'
+            f'  <div class="match-right">'
+            f'    <span class="match-score">{r["goals_for"]} - {r["goals_against"]}</span>'
+            f'    <span class="form-badge {res}">{res}</span>'
+            f'  </div>'
+            f'</div>'
+        )
+    st.markdown(f'<div class="match-list">{"".join(items)}</div>', unsafe_allow_html=True)
+
+
+def render_upcoming_html(rows):
+    if not rows:
+        st.caption("No upcoming fixtures.")
+        return
+    items = []
+    for r in rows:
+        items.append(
+            f'<div class="match-row">'
+            f'  <div class="match-left">'
+            f'    <span class="match-date">{r["date"]}</span>'
+            f'    <span class="venue-pill">{r["venue"]}</span>'
+            f'    <span class="match-opp">{r["opponent"]}</span>'
+            f'  </div>'
+            f'</div>'
+        )
+    st.markdown(f'<div class="match-list">{"".join(items)}</div>', unsafe_allow_html=True)
+
+
 def pie_chart_html(p_win, p_draw, p_loss, title, subtitle=""):
     w_pct = p_win * 100
     d_pct = p_draw * 100
@@ -327,9 +416,14 @@ def pie_chart_html(p_win, p_draw, p_loss, title, subtitle=""):
     """
 
 
-tab_table, tab_team, tab_pred = st.tabs(["Standings", "Club", "Predictions"])
+page = st.segmented_control(
+    "View",
+    ["Standings", "Club", "Predictions"],
+    default="Standings",
+    label_visibility="collapsed",
+)
 
-with tab_table:
+if page == "Standings" or page is None:
     headers = [
         ("Pos", ""), ("Team", "left"), ("P", ""), ("W", ""), ("D", ""), ("L", ""),
         ("GF", ""), ("GA", ""), ("GD", ""), ("Pts", ""),
@@ -362,7 +456,7 @@ with tab_table:
             (form_html(recent), ""),
         ]
         cells_html = "".join(f'<td class="{cls}">{val}</td>' for val, cls in row_cells)
-        rows_html += f'<tr style="border-left: 3px solid {accent};">{cells_html}</tr>'
+        rows_html += f'<tr style="border-left: 3px solid {accent} !important;">{cells_html}</tr>'
 
     st.markdown(
         f'<div class="epl-wrap"><table class="epl-table">'
@@ -391,7 +485,7 @@ with tab_table:
         ]
         render_table_html(fixtures)
 
-with tab_team:
+elif page == "Club":
     chosen = st.selectbox("Club", sorted(team_ids), key="team_pick")
 
     team_id = team_ids[chosen]
@@ -419,10 +513,10 @@ with tab_team:
     col_left, col_right = st.columns(2)
     with col_left:
         st.markdown('<div class="section-label">Recent Results</div>', unsafe_allow_html=True)
-        render_table_html(results)
+        render_results_html(results[:8])
     with col_right:
         st.markdown('<div class="section-label">Upcoming</div>', unsafe_allow_html=True)
-        render_table_html(next_matches(all_matches, team_id, n=5))
+        render_upcoming_html(next_matches(all_matches, team_id, n=5))
 
     col_p1, col_p2 = st.columns(2)
     with col_p1:
@@ -460,7 +554,7 @@ with tab_team:
     else:
         render_table_html(news)
 
-with tab_pred:
+elif page == "Predictions":
     st.caption("Experimental Elo-rating model. Not betting advice.")
 
     if model is None or ratings is None:
