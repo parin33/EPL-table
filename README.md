@@ -16,24 +16,27 @@ Built in Python as a personal learning project.
 
 ## Match prediction (experiment, not shown in the app)
 
-Two predictors were built and tested against a simple baseline. Both use only games played *before* each match, so neither peeks at the result.
+Several predictors were tested on the 110 finished matches of the 2026 season
+with enough earlier games, using only information available before each match.
 
-- **Formula:** compares the two teams' average goals scored minus conceded per game, adds a home-advantage term measured from the data, and predicts a draw when the sides are close.
-- **Logistic regression:** trained on the 2025 season, using each team's average goals scored and conceded per game before the match.
+| Method | Accuracy | Log loss |
+|---|---|---|
+| Always predict a home win | 46.4% | |
+| No skill (overall home/draw/away rates) | | 1.073 |
+| Goal-difference formula | 41.8% | |
+| Logistic regression on goal averages (trained on 2025) | 45.5% | |
+| Elo rating, used as a rule | 44.5% | |
+| **Logistic regression on Elo rating difference (trained on 2024 and 2025)** | **50.0%** | **1.023** |
 
-Results on the 110 finished matches of the 2026 season used for testing:
+Elo ratings were built from three earlier seasons in date order, so each rating
+only contains earlier results. The feature set was chosen by training on 2024 and
+testing on 2025, and the 2026 matches were scored once.
 
-| Method | Accuracy |
-|---|---|
-| Always predict a home win | 46.4% |
-| Goal-difference formula | 41.8% |
-| Logistic regression (trained on 2025) | 45.5% |
-
-The formula was also backtested on the full 2025 season (330 matches): 44.5%, against 42.1% for always predicting a home win.
-
-**Conclusion:** neither method shows a clear edge over always predicting a home win. With a few hundred matches, differences of a few percentage points are within noise (about ±5 points on 110 matches). The formula's parameters were fixed before seeing any results. Predictions are not shown in the app because they would not be reliable.
-
-**Possible next steps:** train on more seasons, evaluate predicted probabilities (for example with log loss) instead of only hit rate, and try a few more features.
+**Conclusion:** the Elo-based model beats the base rates by a small margin (log
+loss 1.023 against 1.073), and the same pattern appeared on the 2025 test season.
+The goal-average formula and model showed no clear edge. With 110 test matches,
+accuracy differences of a few points are within noise, so the log loss comparison
+is the more reliable one. Predictions are not shown in the app.
 
 ## Data sources
 

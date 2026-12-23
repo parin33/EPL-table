@@ -223,19 +223,19 @@ def fit_and_score(X_train, y_train, X_test, y_test):
     return {"accuracy": round(acc, 1), "log_loss": round(ll, 4)}
 
 if __name__ == "__main__":
-    # ---------- fake-data helpers ----------
     from api import get_matches, get_season_matches
-    seasons = {2023: get_season_matches(2023), 2024: get_season_matches(2024),
-           2025: get_season_matches(2025), 2026: get_matches()}
-    rows = elo_rows(seasons)
 
-    for which in ("A", "B"):
-        Xtr, ytr = elo_xy(rows, which, {2024})
-        Xte, yte = elo_xy(rows, which, {2025})
-        print(which, fit_and_score(Xtr, ytr, Xte, yte))
-    print("no skill", no_skill_log_loss(ytr, yte))
-    print("always home", yte.count("H") / len(yte) * 100)
-    Xtr, ytr = elo_xy(rows, which, {2024, 2025})
-    Xte, yte = elo_xy(rows, which, {2026}, test_ids)
+    seasons = {2023: get_season_matches(2023), 2024: get_season_matches(2024),
+               2025: get_season_matches(2025), 2026: get_matches()}
+    rows = elo_rows(seasons)
+    test_ids = kept_match_ids(seasons[2026])
+
+    # --- Part 1: A vs B, trained on 2024, tested on 2025 (already run) ---
+    # (leave it here, or comment it out)
+
+    # --- Part 2: final score on 2026, run ONCE ---
+    Xtr, ytr = elo_xy(rows, "A", {2024, 2025})
+    Xte, yte = elo_xy(rows, "A", {2026}, test_ids)
     print(fit_and_score(Xtr, ytr, Xte, yte))
     print("no skill", no_skill_log_loss(ytr, yte))
+    print("always home", yte.count("H") / len(yte) * 100)
